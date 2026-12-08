@@ -376,7 +376,7 @@ class RagService(JobRuntime):
                     dimensions=self._embedding_dimensions=len(vectors[0])
             except (OSError,RuntimeError,ValueError):
                 pass
-        documents = self.list_documents()
+        documents, library = self.catalog.view()
         with self.lock:
             ingestions = [job for job in self.jobs.values() if job['kind'] == 'index']
             ingestion = next((job for job in ingestions if job['status'] == 'running'), None)
@@ -389,7 +389,7 @@ class RagService(JobRuntime):
                 "global_jobs": global_jobs,
                 "ingestion": ingestion,
                 "features": {"laboratory": True},
-                "library": self.catalog.library(documents),
+                "library": library,
                 "server": {"bind_host": getattr(self,'bind_host','127.0.0.1'),
                            "access": 'lan' if self.lan_access else 'loopback'},
                 "collection": self.config.collection, "embedding_model": self.config.embedding_model,

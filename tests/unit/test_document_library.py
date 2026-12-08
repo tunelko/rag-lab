@@ -118,6 +118,16 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual((state['a.txt']['status'], state['a.txt']['error_info']), ('indexed', None))
         self.assertEqual(state['b.txt']['status'], 'error')
 
+    def test_categories_created_in_an_empty_library_show_at_once(self):
+        self.assertEqual(self.service.library(), {'topics': [], 'unassigned_count': 0})
+        first = self.service.topics.create('Manuales')
+        self.assertEqual([topic['id'] for topic in self.service.library()['topics']], [first])
+        second = self.service.topics.create('Contratos')
+        self.assertEqual({topic['id'] for topic in self.service.status()['library']['topics']}, {first, second})
+        self.service.topics.remove(first)
+        self.assertEqual([topic['id'] for topic in self.service.library()['topics']], [second])
+        self.assertEqual(self.service.list_documents(), ())
+
     def test_a_category_change_shows_in_the_next_listing_and_summary(self):
         self.write('a.txt', 'Alpha.')
         self.index()

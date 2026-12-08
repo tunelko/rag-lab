@@ -74,7 +74,7 @@ class DocumentCatalog:
             self.digests = {}    # name -> (directory entry signature, sha256)
             self.rows = None     # (key, rows): one row per file, before job state
             self.listing = None  # (rows, job revision, items)
-            self.summary = None  # (items, category summary)
+            self.summary = None  # (rows, category summary)
 
     def scan(self):
         """Candidate files below the library root, from directory entries alone: no file is opened."""
@@ -150,15 +150,15 @@ class DocumentCatalog:
         self.rows = (key, rows)
         return rows
 
-    def list(self):
-        """Every document with its index and job state. The result is shared: treat it as read-only."""
+    def _current(self):
+        """(rows, items): the rows identify what the items were built from."""
         service = self.service
         with self.lock:
             rows, listing = self._rows(), self.listing
         with service.lock:
             revision = service.revision
             if listing is not None and listing[0] is rows and listing[1] == revision:
-                return listing[2]
+                return rows, listing[2]
             # The latest job that names a document, in submission order.
             by_name, by_filename, jobs = {}, {}, []
             for index, job in enumerate(service.jobs.values()):
@@ -190,17 +190,24 @@ class DocumentCatalog:
         items = tuple(items)
         with self.lock:
             self.listing = (rows, revision, items)
-        return items
+        return rows, items
 
-    def library(self, items=None):
-        """Category summary of a listing, recomputed only when the listing changes."""
-        if items is None:
-            items = self.list()
+    def list(self):
+        """Every document with its index and job state. The result is shared: treat it as read-only."""
+        return self._current()[1]
+
+    def view(self):
+        """The listing and its category summary, from one pass over the directory."""
+        rows, items = self._current()
         with self.lock:
             cached = self.summary
-        if cached is not None and cached[0] is items:
-            return cached[1]
-        summary = self.service.topics.snapshot(items)
-        with self.lock:
-            self.summary = (items, summary)
-        return summary
+        # Keyed by the rows, a list built anew whenever a file, the manifest or a category changes.
+        # The items would not do: an empty library is always the same empty tuple.
+        if cached is None or cached[0] is not rows:
+            cached = (rows, self.service.topics.snapshot(items))
+            with self.lock:
+                self.summary = cached
+        return items, cached[1]
+
+    def library(self):
+        return self.view()[1]
