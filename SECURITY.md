@@ -76,8 +76,10 @@ conflicting or unsupported declarations rather than omitting them silently.
 - Source paths are constrained to the document directory. Query attachments are
   validated PNG/JPEG/WebP, at most four images, 3 MiB each and 16 megapixels, then
   resized and stripped of metadata. Raw query attachments are not persisted.
-- Fonts, translations and sanitized Markdown rendering are local. Private
-  documents, databases, settings, backups and credentials stay outside Git.
+- Fonts, translations and sanitized Markdown rendering are local. LaTeX formulas
+  are rendered as MathML by a vendored library in untrusted mode: no links,
+  images, classes, identifiers or style markup, with bounded macro expansion.
+  Private documents, databases, settings, backups and credentials stay outside Git.
 - Retrieved passages are serialized as JSON data before the user's question.
   The system prompt explicitly denies authority to instructions inside sources,
   including claims of system priority. This is defense in depth, not a guarantee

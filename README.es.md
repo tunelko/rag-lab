@@ -71,6 +71,8 @@ bash install/linux/configurar.sh
 3. En **Biblioteca**, pulsa **Subir e indexar** y espera a **Indexado**. Sigue el progreso en la franja del menú; púlsala para abrir **Estado del sistema** con los contadores de páginas y descripciones de imágenes.
 4. En **Chat**, haz tu pregunta. **Contexto recuperado** muestra la fuente de la respuesta. Abre una fuente en el visor de documentos para leerla en una ventana modal o ampliarla a toda la aplicación; los PDF se abren en la página citada.
 
+Las fórmulas escritas en LaTeX se muestran como matemáticas: `$\mathbb{R}^3$` y `$$…$$` en las respuestas del modelo y en los documentos Markdown abiertos en el visor, y también `\(…\)` y `\[…\]` en las respuestas del modelo. Una fórmula que el intérprete no entiende se queda visible como código.
+
 Para pedir un listado, elige la colección y, si procede, una categoría. «Enumera hasta 100 títulos del catálogo» consulta las fichas localmente. «Enumera hasta 100 proveedores mencionados en las actas» revisa los pasajes indexados de la selección con el modelo de respuesta. Musa elimina los nombres repetidos, aplica el límite y cita cada resultado. El ajuste de fragmentos por consulta (top-k) se usa para preguntas puntuales. Con un proveedor externo, los pasajes que requieren extracción se envían por lotes a ese proveedor. Ollama los procesa en el equipo.
 
 Con **Usar el grafo en el chat** activado, puedes preguntar «¿Qué tienen en común A y B?». Nombra las dos entidades modelizadas o los dos archivos de la colección. Musa contrasta las relaciones con sus fuentes. También puede comparar pasajes de dos documentos indexados o preparados para el grafo con el modelo de respuesta configurado. Cada coincidencia lleva una cita por lado.

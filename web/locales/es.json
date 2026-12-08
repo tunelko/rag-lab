@@ -1298,5 +1298,6 @@
   "notice.ok": "Entendido",
   "sentinel.text_model_hint": "Responde a las consultas. Los marcados «Texto e imágenes» también admiten imágenes y sirven igual para responder solo a texto.",
   "sentinel.takes_text_images": "Texto e imágenes",
-  "sentinel.takes_text": "Texto"
+  "sentinel.takes_text": "Texto",
+  "markdown.formula": "Fórmula"
 }

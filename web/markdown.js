@@ -2,14 +2,25 @@ import {t} from './i18n.js';
 import {Marked} from './vendor/marked/marked.esm.js';
 import DOMPurify from './vendor/dompurify/purify.es.js';
 import {writeClipboard} from './clipboard.js';
+import {mathExtension,renderMath} from './math.js';
 
 const escape=text=>String(text).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-const parser=new Marked({gfm:true,breaks:false,async:false});
-parser.use({renderer:{
+const renderer={
   html(token){return escape(token.text);},
   image(token){return escape(t("ui.image_17593b", {value1: (token.text)}));},
   heading(token){const level=Math.min(6,token.depth+1);return `<h${level}>${this.parser.parseInline(token.tokens)}</h${level}>\n`;},
-}});
+};
+// One parser per math mode: plain Markdown, '$' formulas, or '$' and TeX '\(' '\[' formulas.
+const parsers=new Map();
+function parserFor(math){
+  let parser=parsers.get(math);
+  if(!parser){
+    parser=new Marked({gfm:true,breaks:false,async:false});parser.use({renderer});
+    if(math)parser.use(mathExtension(math));
+    parsers.set(math,parser);
+  }
+  return parser;
+}
 const cache=new WeakMap();
 
 function citation(number,prefix){
@@ -68,12 +79,13 @@ function decorateCode(fragment){
   }
 }
 
-export function renderMarkdown(container,text,citations=new Set(),prefix='src'){
-  const raw=String(text);const key=JSON.stringify([raw,[...citations].sort(),prefix]);
+// `math`: false, 'dollar' for $…$ in authored Markdown, or 'tex' to also read \(…\) and \[…\] in text a model wrote.
+export function renderMarkdown(container,text,citations=new Set(),prefix='src',{math=false}={}){
+  const raw=String(text);const key=JSON.stringify([raw,[...citations].sort(),prefix,math]);
   if(cache.get(container)===key)return;
   container.classList.add('markdown');
   try{
-    const fragment=DOMPurify.sanitize(parser.parse(raw),{
+    const fragment=DOMPurify.sanitize(parserFor(math).parse(raw),{
       RETURN_DOM_FRAGMENT:true,SANITIZE_NAMED_PROPS:true,ALLOW_DATA_ATTR:false,ALLOW_ARIA_ATTR:false,
       ALLOWED_TAGS:['p','br','h1','h2','h3','h4','h5','h6','strong','em','del','s','pre','code','blockquote','ul','ol','li','hr','table','thead','tbody','tfoot','tr','th','td','a','input'],
       ALLOWED_ATTR:['href','title','class','start','align','colspan','rowspan','type','checked','disabled'],
@@ -89,6 +101,7 @@ export function renderMarkdown(container,text,citations=new Set(),prefix='src'){
       table.replaceWith(wrapper);wrapper.append(table);
     }
     container.replaceChildren(fragment);
+    if(math)renderMath(container,t('markdown.formula'));
   }catch{
     // Keep incomplete or unexpected streamed content readable without HTML insertion.
     container.textContent=raw;

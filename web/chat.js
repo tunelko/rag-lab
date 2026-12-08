@@ -4,6 +4,7 @@ import {t,getLanguage,intlLocale,serverText} from './i18n.js';
 import {createMusa} from './musa.js';
 import {ContextPanel} from './context-panel.js';
 import {sourceScope} from './source-scope.js';
+import {writtenByModel} from './math.js';
 import {groupSources,isDocumented,relevance} from './chat-sources.js';
 import {sessionKey} from './collection-scope.js';
 import {PipelineScene} from './pipeline-scene.js';
@@ -162,7 +163,7 @@ export class Chat{
     const thread=$('chat-thread'),atEnd=this.atEnd(),e=this.elements.get(turn.id)||this.create(turn),sources=turn.sources||[],metrics=turn.metrics||{},busy=busyStatus(turn.status);
     const scope=turn.topic_id?(turn.scope_label==='unassigned'?t('library.unassigned'):turn.scope_label||t('library.missing_scope')):t('library.all');
     e.meta.textContent=[s('you'),turn.asked_at?clock(turn.asked_at):'',s('asked_in',{scope})].filter(Boolean).join(' · ');
-    renderText(e.answer,turn.answer||'',new Set(sources.map(source=>Number(source.citation))),`turn-${turn.id}`);
+    renderText(e.answer,turn.answer||'',new Set(sources.map(source=>Number(source.citation))),`turn-${turn.id}`,{math:writtenByModel(metrics)?'tex':false});
     e.answer.querySelector('.stream-caret')?.remove();if(busy&&turn.answer){const caret=node('span','stream-caret');caret.setAttribute('aria-hidden','true');e.answer.append(caret);}
     e.answer.hidden=!turn.answer;
     const avatar=turn.status==='error'?'offline':busy?turn.answer?'answering':sources.length?'thinking':'retrieving':'idle';e.avatar.dataset.state=avatar;e.avatar.classList.toggle('is-static',!busy||avatar==='offline');

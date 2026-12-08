@@ -85,7 +85,7 @@ export class DocumentViewer {
     const {meta,body}=splitFrontMatter(this.text),page=node('article','document-markdown');
     const filled=meta.filter(([,value])=>value!=='');
     if(filled.length){const list=node('dl','document-meta');for(const [key,value] of filled)list.append(node('dt','',key),node('dd','',value));this.content.append(list);}
-    renderMarkdown(page,body);this.content.append(page);
+    renderMarkdown(page,body,new Set(),'src',{math:'dollar'});this.content.append(page);
   }
   ready(sequence){if(sequence!==this.sequence||!this.dialog.open)return;$('document-status').hidden=true;this.dialog.setAttribute('aria-busy','false');this.controls();}
   failed(sequence){if(sequence!==this.sequence||!this.dialog.open)return;this.content.replaceChildren();$('document-status').hidden=false;$('document-status').textContent=t('viewer.error');this.dialog.setAttribute('aria-busy','false');this.controls();}

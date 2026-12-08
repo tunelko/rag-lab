@@ -71,6 +71,8 @@ bash install/linux/configurar.sh
 3. In **Library**, click **Upload and index** and wait for **Indexed**. Follow progress in the menu strip; click it to open **System status** with page and image-description counts.
 4. In **Chat**, ask your question. **Retrieved context** shows the source of the answer. Open a source in the document viewer to read it in a modal or expand it to the full app window; PDFs open on the cited page.
 
+Formulas written in LaTeX are shown as mathematics: `$\mathbb{R}^3$` and `$$…$$` in model answers and in Markdown documents opened in the viewer, and also `\(…\)` and `\[…\]` in model answers. A formula the renderer cannot read stays visible as code.
+
 To request a list, select the collection and optionally a category. “List up to 100 catalog titles” reads the records locally. “List up to 100 suppliers mentioned in the minutes” checks indexed passages in the selection with the response model. Musa removes duplicate names, applies the limit and cites each result. The passage count (top-k) applies to focused questions. With a cloud provider, passages that require extraction are sent to that provider in batches. Ollama processes them locally.
 
 With **Use the graph in the chat** enabled, ask “What do A and B have in common?” Name two modeled entities or two files in the collection. Musa checks the relationships against their sources. It can also compare passages from two indexed or graph-prepared documents using the configured response model. Each match cites evidence from both sides.

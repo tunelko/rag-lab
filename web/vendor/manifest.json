@@ -40,5 +40,28 @@
         "sha256": "fab3dd6bdab226f1c08630b1dd917e11fcb4ec5e1e020e2c16f83a0a13863e85"
       }
     ]
+  },
+  {
+    "name": "temml",
+    "version": "0.14.0",
+    "source": "https://registry.npmjs.org/temml/-/temml-0.14.0.tgz",
+    "files": [
+      {
+        "file": "temml/temml.mjs",
+        "sha256": "09e55a0c364d35b8ef66be49486b90884240a7e66c463a825e096faf27b0d59d"
+      },
+      {
+        "file": "temml/Temml-Local.css",
+        "sha256": "544f4e3fee4c36f4568e4f145fa626dc9573c5f4c96c523aadcc433c3989a239"
+      },
+      {
+        "file": "temml/Temml.woff2",
+        "sha256": "fc70501355ae6d38ff0b80f825af153557d5f2f474198d6b9b7dd2d3a291a0cc"
+      },
+      {
+        "file": "temml/LICENSE",
+        "sha256": "12b4e5592a12baaf50637881f2cb9d66667b26b8d51a73cd8f0d6bcefe176ab6"
+      }
+    ]
   }
 ]

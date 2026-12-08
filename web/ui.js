@@ -39,8 +39,8 @@ export function errorData(input = {}) {
 }
 export async function copyText(text, message = t("ui.answer_copied_41e1be")) { toast(await writeClipboard(text) ? message : t("ui.could_not_copy_select_the_text_and_use_ctrl_c_687bf3")); }
 
-export function renderText(container, text, citations = new Set(), prefix = 'src') {
-  renderMarkdown(container,text,citations,prefix);
+export function renderText(container, text, citations = new Set(), prefix = 'src', options = {}) {
+  renderMarkdown(container,text,citations,prefix,options);
 }
 export function highlighted(container, text, question) {
   const terms = new Set((normalize(question).match(/[\p{L}\p{N}]{4,}/gu) || []));

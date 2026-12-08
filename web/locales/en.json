@@ -1298,5 +1298,6 @@
   "notice.ok": "Got it",
   "sentinel.text_model_hint": "Answers the queries. Those marked “Text and images” also accept images and work just as well for text alone.",
   "sentinel.takes_text_images": "Text and images",
-  "sentinel.takes_text": "Text"
+  "sentinel.takes_text": "Text",
+  "markdown.formula": "Formula"
 }
