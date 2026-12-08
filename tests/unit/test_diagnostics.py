@@ -40,5 +40,5 @@ class DiagnosticTests(unittest.TestCase):
         for _ in range(3):
             self.assertEqual(self.client.get('/api/status').status_code, 200)
         cache = self.client.get('/api/statistics').json()['diagnostics']['fingerprints']
-        self.assertEqual(cache['misses'], 1)
-        self.assertGreaterEqual(cache['hits'], 2)
+        # Hashed once: later polls reuse it without consulting the fingerprint cache again.
+        self.assertEqual((cache['misses'], cache['entries']), (1, 1))

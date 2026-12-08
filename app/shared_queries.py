@@ -464,7 +464,7 @@ def shared_answer(service, job, query, files, settings, provider_key):
                 matches.setdefault(target,
                     (value,[Passage(r['file'],int(r['page'] or 0),0,r['quote'],r['id'],r['unit']).source(collection,0,r['quote']) for r in (a,b)]))
     if by_file and not matches:
-        manifest = {r.get('file',k):r for k,r in rag.load_state(service.config)['files'].items()}
+        manifest = {r.get('file',k):r for k,r in rag.published_snapshot(service.config).files.items()}
         passages = [select_passages(service,file,manifest,query.question,min(6,query.k)) for file in named]
         metrics['intersection_passages'] = list(map(len,passages))
         if any(passages):

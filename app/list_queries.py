@@ -163,11 +163,11 @@ def extract_batch(rows, request, history, generate):
 
 def enumerate_items(service, job_id, query, request, documents, settings, provider_key):
     indexed = {doc['name']: doc for doc in documents if doc['indexed']}
-    manifest = rag.load_state(service.config)
-    records = {record.get('file') or path: record for path, record in manifest['files'].items()}
+    manifest = rag.published_snapshot(service.config).files
+    records = {record.get('file') or path: record for path, record in manifest.items()}
     published = {}
     for name in sorted(indexed):
-        record = records.get(name) or manifest['files'].get(str((service.documents / name).resolve()))
+        record = records.get(name) or manifest.get(str((service.documents / name).resolve()))
         if not record or not record.get('ids'):
             raise JobFailure('LIST_INDEX_CHANGED', f'Falta la versión publicada de {name}.')
         published[name] = record['ids']

@@ -7,13 +7,15 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from ollama_http import configured_model
+
 
 class Preferences(BaseModel):
     response_mode: Literal["automatic", "manual"] = "automatic"
     response_provider: Literal["ollama", "scaleway", "ovh", "xai", "groq"] = Field(
         default_factory=lambda: os.getenv("RAG_GENERATION_PROVIDER", "ollama")
     )
-    response_model: str = Field(default_factory=lambda: os.getenv("RAG_OLLAMA_MODEL", ""), max_length=300)
+    response_model: str = Field(default_factory=configured_model, max_length=300)
     external_model: str = Field(default_factory=lambda: os.getenv("RAG_EXTERNAL_MODEL", ""), max_length=300)
     external_vision_model: str = Field(default="", max_length=300)
     k: Literal[2, 4, 6, 8] = 4

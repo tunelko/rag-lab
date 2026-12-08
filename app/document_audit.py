@@ -26,7 +26,7 @@ def audit(service, job, services):
         report['total_documents'] += len(paths)
     for selected, paths in selections:
         key = getattr(selected, 'collection_key', 'default')
-        state = rag.load_state(selected.config)
+        published = rag.published_snapshot(selected.config).files
         documents, duplicate = {}, defaultdict(list)
         # Both sides resolved: a folder reached through a link or a Windows short name is still the collection.
         base = selected.documents.resolve()
@@ -66,7 +66,7 @@ def audit(service, job, services):
                     text = path.read_text('utf-8-sig')
                     if not text.strip() or '\0' in text:
                         raise ValueError('Texto vacío o con caracteres NUL.')
-                indexed = state['files'].get(str(path.resolve()))
+                indexed = published.get(str(path.resolve()))
                 item['index'] = 'published' if indexed else 'not_indexed'
                 if indexed and (indexed['sha256'] != digest or not indexed.get('ids')):
                     item['issues'].append('Índice desactualizado o sin fragmentos publicados.')
@@ -88,7 +88,7 @@ def audit(service, job, services):
             if len(group) > 1:
                 report['duplicate_groups'].append({'collection': key, 'files': group})
         expected = {}
-        for record in state['files'].values():
+        for record in published.values():
             name = record.get('file', '')
             if name not in documents:
                 issue(name, 'Documento publicado ausente del corpus revisado.')

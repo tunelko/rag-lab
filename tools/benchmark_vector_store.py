@@ -84,8 +84,7 @@ def main():
     if not 3 <= args.repetitions <= 1000 or not 1 <= args.baseline_repetitions <= 100:
         parser.error('invalid repetition count')
     config = rag.Config()
-    state = rag.load_state(config)
-    published = rag.published_ids(state)
+    published = rag.published_snapshot(config).ids()
     if not published:
         raise SystemExit('The current collection has no published vectors.')
     raw = rag.open_store(config, None).get(ids=[published[0]], include=['embeddings'])

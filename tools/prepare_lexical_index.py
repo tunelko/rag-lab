@@ -31,7 +31,7 @@ def backup_database(config, source):
     finally:
         target_db.close()
         source_db.close()
-    manifest = config.db / f'{config.collection}-manifest.json'
+    manifest = rag.manifest_path(config)
     if manifest.exists():
         shutil.copy2(manifest, directory / manifest.name)
     return directory

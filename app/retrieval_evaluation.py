@@ -18,7 +18,7 @@ MAX_QUESTIONS = 100
 CODE_FILES = ('rag.py', 'retrieval_pipeline.py', 'retrieval_terms.py', 'library_queries.py',
               'vector_store.py', 'model_routing.py', 'evaluation.py',
               'retrieval_evaluation.py', 'retrieval_experiments.py',
-              'laboratory_store.py', 'web_app.py')
+              'laboratory_store.py', 'web_app.py', 'chat_pipeline.py', 'prompts.py')
 
 
 def code_identity():
@@ -232,13 +232,13 @@ def evaluate_snapshot(config, content, get_embeddings, *, k=4, reranker=None,
     if type(k) is not int or not 1 <= k <= 12 or type(rerank_window) is not int or rerank_window < 1:
         raise LabError('parameters')
     rows = parse_dataset(content)
-    state = rag.load_state(config)
-    published = rag.published_ids(state)
+    snapshot = rag.published_snapshot(config)
+    published = snapshot.ids()
     if not published:
         raise LabError('no_index')
-    corpus = corpus_identity(config, state)
+    corpus = corpus_identity(config, snapshot.state)
     scope = frozenset(corpus['files']) if files is None else frozenset(files)
-    eligible = [identifier for record in state['files'].values() if record.get('file') in scope
+    eligible = [identifier for record in snapshot.files.values() if record.get('file') in scope
                 for identifier in record.get('ids', [])]
     validate_references(rows, rag.open_store(config, None), eligible)
     report = {'format': 'musa-focused-retrieval-v1', 'scope': 'focused-no-history',

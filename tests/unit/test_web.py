@@ -41,6 +41,44 @@ class WebTests(unittest.TestCase):
         self.assertTrue(state['connected'])
         self.assertEqual(state['models'],['local:latest'])
 
+    def test_default_answer_model_is_the_configured_one_or_else_the_first_installed(self):
+        import io
+        service=self.client.app.state.service
+        def default_model(configured):
+            replies=[io.BytesIO(b'{"models":[{"name":"first:latest"},{"name":"second:latest"}]}'),io.BytesIO(b'{"models":[]}')]
+            with patch.dict(os.environ,{'RAG_OLLAMA_MODEL':configured}),patch('web_app.open_ollama',side_effect=replies):
+                return RagService.ollama_status(service)['default_model']
+        self.assertEqual(default_model('second:latest'),'second:latest')
+        self.assertEqual(default_model(''),'first:latest')
+        self.assertEqual(default_model('not-installed:latest'),'first:latest')
+
+    def test_status_polling_does_not_wait_for_ollama_after_the_first_reading(self):
+        import threading
+        service=self.client.app.state.service
+        release=threading.Event();readings=[]
+        def reading():
+            readings.append(len(readings))
+            if len(readings)>1:release.wait(10)
+            return {'connected':True,'models':[f'reading-{readings[-1]}'],'default_model':'','loaded':[]}
+        service.ollama.interval=.01
+        try:
+            with patch.object(service,'ollama_status',side_effect=reading):
+                self.assertEqual(self.client.get('/api/status').json()['ollama']['models'],['reading-0'])
+                for _ in range(200):
+                    if len(readings)>1:break
+                    time.sleep(.01)
+                self.assertGreater(len(readings),1)
+                started=time.perf_counter()
+                self.assertEqual(self.client.get('/api/status').json()['ollama']['models'],['reading-0'])
+                self.assertLess(time.perf_counter()-started,5)
+                release.set()
+                for _ in range(200):
+                    if self.client.get('/api/status').json()['ollama']['models']!=['reading-0']:break
+                    time.sleep(.01)
+                self.assertNotEqual(self.client.get('/api/status').json()['ollama']['models'],['reading-0'])
+        finally:
+            release.set()
+
     def test_queued_query_keeps_preferences_from_submission(self):
         import threading
         service=self.client.app.state.service
@@ -397,10 +435,16 @@ class WebTests(unittest.TestCase):
             response = self.client.post("/api/admin/upload", headers=self.headers,
                 files=[("files", (name, b"test", "text/plain"))], data={"auto_index": "false"})
             self.assertEqual(response.status_code, 422)
-        with patch("web_app.MAX_FILE", 10):
+        with patch("document_library.MAX_FILE", 10):
             response = self.client.post("/api/admin/upload", headers=self.headers,
                 files=[("files", ("large.txt", b"x" * 11, "text/plain"))])
             self.assertEqual(response.status_code, 413)
+        with patch("document_library.MAX_BATCH", 15):
+            response = self.client.post("/api/admin/upload", headers=self.headers,
+                files=[("files", ("one.txt", b"x" * 10, "text/plain")), ("files", ("two.txt", b"y" * 10, "text/plain"))])
+            self.assertEqual(response.status_code, 413)
+        # A refused batch saves none of its files.
+        self.assertEqual(list((self.case / "documents").iterdir()), [])
         self.assertEqual(self.client.get("/api/source?file=../../.env").status_code, 404)
         self.assertEqual(self.client.post("/api/query", headers=self.headers, json={"question": "test"}).status_code, 409)
 
@@ -413,6 +457,15 @@ class WebTests(unittest.TestCase):
         self.assertEqual(len(documents), 2)
         self.assertEqual((self.case / "documents" / "note.txt").read_bytes(), b"first")
         self.assertEqual((self.case / "documents" / "note-2.txt").read_bytes(), b"updated")
+
+    def test_same_name_and_size_with_other_content_is_kept_as_another_document(self):
+        saved = [self.client.post("/api/admin/upload", headers=self.headers, data={"auto_index": "false"},
+                                  files=[("files", ("note.txt", content, "text/plain"))]).json()["saved"]
+                 for content in (b"alpha", b"omega", b"omega")]
+        self.assertEqual(saved, [["note.txt"], ["note-2.txt"], ["note-2.txt"]])
+        self.assertEqual((self.case / "documents" / "note.txt").read_bytes(), b"alpha")
+        self.assertEqual((self.case / "documents" / "note-2.txt").read_bytes(), b"omega")
+        self.assertEqual(len(self.client.get("/api/status").json()["documents"]), 2)
 
 
 if __name__ == "__main__":

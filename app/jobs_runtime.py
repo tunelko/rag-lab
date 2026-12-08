@@ -1,6 +1,5 @@
 """Additive job observation, structured errors and cooperative cancellation."""
 from concurrent.futures import ThreadPoolExecutor
-import copy
 import logging
 from datetime import datetime, timezone
 import secrets
@@ -27,6 +26,12 @@ def error_info(exc):
 
 
 class JobRuntime:
+    """Job records are replaced field by field, never edited in place.
+
+    A value handed to `update` (a list of sources, a metrics dict) must not be mutated afterwards:
+    snapshots share it with the live record instead of copying it.
+    """
+
     def __init__(self):
         self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="rag-job")
         self.lock = threading.RLock()
@@ -36,6 +41,10 @@ class JobRuntime:
         self.active = None
         self.closed = False
         self.activity = []
+        # Grows under the lock whenever a job is added, changed or pruned: a cheap cache key for job-derived views.
+        self.revision = 0
+        # Streamed answer pieces not yet joined into job['answer'], by job id.
+        self.streams = {}
 
     def close(self):
         with self.lock:
@@ -45,11 +54,25 @@ class JobRuntime:
         if getattr(self, 'owns_executor', True):
             self.executor.shutdown(wait=True, cancel_futures=True)
 
+    def _settled(self, job_id):
+        """The live record with its streamed pieces joined. The caller holds the lock."""
+        job = self.jobs[job_id]
+        pieces = self.streams.get(job_id)
+        if pieces:
+            job["answer"] += "".join(pieces)
+            pieces.clear()
+        return job
+
+    def append_answer(self, job_id, piece):
+        """Stream one piece of the answer: O(1), joined when somebody reads the job."""
+        with self.lock:
+            self.streams.setdefault(job_id, []).append(piece)
+
     def snapshot(self, job_id):
         with self.lock:
             if job_id not in self.jobs:
                 raise HTTPException(404, "La tarea ya no está disponible.")
-            return copy.deepcopy(self.jobs[job_id])
+            return dict(self._settled(job_id))
 
     def record_job(self, job):
         """Optional history sink; subclasses keep it independent from job execution."""
@@ -62,7 +85,10 @@ class JobRuntime:
 
     def update(self, job_id, **changes):
         with self.lock:
-            old = self.jobs[job_id]
+            if "answer" in changes:
+                # An explicit answer replaces whatever was streamed before it.
+                self.streams.pop(job_id, None)
+            old = self._settled(job_id)
             if changes.get("phase") and changes["phase"] != old.get("phase"):
                 logger = logging.getLogger("rag.jobs")
                 message = f"{old.get('document_name') or changes.get('current_document') or old.get('kind', 'tarea')} · {changes['phase']}"
@@ -71,6 +97,7 @@ class JobRuntime:
                 self.activity = self.activity[-6:]
             old.update(changes)
             old["updated_at"] = now()
+            self.revision += 1
             if 'status' in changes:
                 self._record_job(old)
 
@@ -91,6 +118,7 @@ class JobRuntime:
                 "metrics": {}, "cancel_requested": False, "cancellable": True, **metadata}
             self.cancels[job_id] = threading.Event()
             self.enqueued_at[job_id] = time.perf_counter()
+            self.revision += 1
             self._record_job(self.jobs[job_id])
             self.executor.submit(self._run, job_id, work)
             return {"job_id": job_id}
@@ -125,10 +153,10 @@ class JobRuntime:
 
     def list_jobs(self, active=False):
         with self.lock:
-            jobs = list(self.jobs.values())
-            running = [copy.deepcopy(job) for job in jobs if job["status"] in {"queued", "running"}]
-            recent = [copy.deepcopy(job) for job in jobs if job["status"] not in {"queued", "running"}][-30:]
-            return {"jobs": running if active else copy.deepcopy(jobs), "recent": recent, "active_job": self.active}
+            jobs = [dict(self._settled(job_id)) for job_id in self.jobs]
+            running = [job for job in jobs if job["status"] in {"queued", "running"}]
+            recent = [job for job in jobs if job["status"] not in {"queued", "running"}][-30:]
+            return {"jobs": running if active else jobs, "recent": recent, "active_job": self.active}
 
     def _run(self, job_id, work):
         started = time.perf_counter()
@@ -169,6 +197,8 @@ class JobRuntime:
                     self.jobs.pop(key, None)
                     self.cancels.pop(key, None)
                     self.enqueued_at.pop(key, None)
+                    self.streams.pop(key, None)
+                self.revision += 1
             # Numeric diagnostics only: prompts, documents, tokens and credentials are not logged.
             logging.getLogger('rag.performance').info(
                 'job_finished id=%s kind=%s status=%s queue_s=%.3f work_s=%.3f stages=%s',

@@ -18,7 +18,7 @@ import retrieval_pipeline
 def fingerprint(service):
     from graph_jobs import graph_store
     store = graph_store(service)
-    return identifier(rag.load_state(service.config), current_rows(service), store.identity_decisions())
+    return identifier(rag.published_snapshot(service.config).state, current_rows(service), store.identity_decisions())
 
 
 def evaluate(service, job, content, *, parameters, hops=2):
@@ -26,8 +26,7 @@ def evaluate(service, job, content, *, parameters, hops=2):
     rows = evaluation.parse_dataset(content)
     if any('vector_id' in qrel for row in rows for qrel in row['relevant']):
         raise ValueError('Compara el grafo por archivo o página; una relación no es un vector del índice.')
-    state = rag.load_state(service.config)
-    published = rag.published_ids(state)
+    published = rag.published_snapshot(service.config).ids()
     if not published:
         raise ValueError('La comparación necesita un índice vectorial real, además del grafo.')
     embeddings = service.get_embeddings()

@@ -175,12 +175,12 @@ def global_retrieve(config, documents, embeddings, question, *, cancelled=lambda
         raise ValueError('El embedding de la consulta no es válido.')
     query = query / norm
     store = rag.open_store(config, embeddings)
-    manifest=rag.load_state(config)
+    manifest = rag.published_snapshot(config)
     hits = []
     for number, item in enumerate(indexed, 1):
         if cancelled():
             raise InterruptedError('Búsqueda global cancelada.')
-        ids=rag.published_ids(manifest,item['name'])
+        ids = manifest.ids(item['name'])
         rows = store.get(ids=ids, where={'file': item['name']},
                          include=['documents', 'metadatas', 'embeddings'], cached=True) if ids else {'ids': []}
         if not rows['ids']:

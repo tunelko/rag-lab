@@ -123,8 +123,8 @@ class RagSmokeTests(unittest.TestCase):
             return (junk+[evidence])[:k]
         with tempfile.TemporaryDirectory() as directory:
             config=rag.Config(db=Path(directory))
-            (config.db/f'{config.collection}-manifest.json').touch()
-            with patch.object(rag,'load_state',return_value={'files':{'fixture':{'ids':['published']}}}), patch.object(rag,'open_store',return_value=SimpleNamespace(similarity_search_with_score=search)):
+            published=rag.Published(True,{'files':{'fixture':{'ids':['published']}}})
+            with patch.object(rag,'published_snapshot',return_value=published), patch.object(rag,'open_store',return_value=SimpleNamespace(similarity_search_with_score=search)):
                 hits=rag.retrieve(config,'CPU admitidas',object(),1)
         self.assertEqual(hits,[evidence])
         self.assertEqual(requested,[512])

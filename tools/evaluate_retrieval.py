@@ -58,7 +58,7 @@ def main():
         config = replace(config, db=args.db.resolve())
     if args.collection:
         config = replace(config, collection=args.collection)
-    state = rag.load_state(config)
+    state = rag.published_snapshot(config).state
     published = rag.published_ids(state)
     if not published:
         raise SystemExit('The selected collection has no published vectors.')

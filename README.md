@@ -96,7 +96,7 @@ Open the panel from the project folder to start, stop or restart the server. It 
 | Status | `.\install\windows\Start-Web.ps1 status` | `bash install/linux/web.sh status` |
 
 - **Another port:** add `-Port 8766` on Windows or `--port 8766` on Linux.
-- **Other devices on your network:** add `-Host 192.168.1.20` on Windows or `--host 192.168.1.20` on Linux, with the address of this computer. Everyone who can open the page shares the same documents; there are no accounts.
+- **Other devices on your network:** add `-Host 192.168.1.20` on Windows or `--host 192.168.1.20` on Linux, with the address of this computer. Everyone who can open the page shares the same documents; there are no accounts. Answers from a cloud provider can only be requested on this computer; other devices use local Ollama or search without generation.
 - **Check the installation:** `.\install\windows\Configurar.ps1 -Check` or `bash install/linux/configurar.sh --check`.
 
 ## Your data

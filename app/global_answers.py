@@ -3,6 +3,7 @@ import json
 import re
 import unicodedata
 from localization import text as localized
+import prompts
 
 
 class GlobalAnswer:
@@ -49,13 +50,7 @@ class GlobalAnswer:
         return value
 
     def instruction(self):
-        return ('\n\nFORMATO DE SALIDA: devuelve exclusivamente un objeto JSON con una propiedad por fuente. '
-                'La clave "1" corresponde solo a la fuente [1], "2" a la [2], etc. '
-                f'Cada valor es una respuesta breve en {"inglés" if self.language == "en" else "español"} a la pregunta, usando únicamente el fragmento '
-                'de esa fuente. Conserva generaciones, familias y condiciones de BIOS. '
-                'No escribas nombres de archivo, tablas Markdown ni citas en los valores: los añade la aplicación. '
-                'Si esa fuente no aporta el dato solicitado, indícalo en su valor, sin deducirlo de otros documentos. '
-                'Cumple este esquema JSON: ' + json.dumps(self.schema, ensure_ascii=False))
+        return prompts.global_format(self.language, self.schema)
 
     def feed(self, piece):
         """Publish only completely decoded string values, never raw JSON or half escapes."""

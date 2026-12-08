@@ -13,7 +13,6 @@ import sqlite3
 import tempfile
 
 import rag
-from index_lock import index_writer
 from retrieval_evaluation import LabError, corpus_identity
 
 LOGGER = logging.getLogger('rag.laboratory')
@@ -174,10 +173,9 @@ class LaboratoryStore:
                 def check(*_):
                     if cancelled():
                         raise InterruptedError('Experimento cancelado.')
-                with index_writer(config):
+                with rag.held_snapshot(config) as published:
                     check()
-                    state = rag.load_state(config)
-                    if corpus_identity(config, state)['fingerprint'] != expected:
+                    if corpus_identity(config, published.state)['fingerprint'] != expected:
                         raise LabError('changed')
                     source = config.db / f'{config.collection}-vectors.sqlite3'
                     needed = sum(path.stat().st_size for path in (source, Path(str(source) + '-wal')) if path.is_file())
@@ -187,7 +185,7 @@ class LaboratoryStore:
                     with closing(sqlite3.connect(source.resolve().as_uri() + '?mode=ro', uri=True)) as original:
                         with closing(sqlite3.connect(copied_path)) as copied:
                             original.backup(copied, pages=256, progress=check)
-                    rag.save_state(frozen, state)
+                    rag.save_state(frozen, published.state)
                 yield frozen
             finally:
                 if copied_path is not None:

@@ -67,6 +67,8 @@ class CollectionPool:
             service.owns_executor = False
             service.hardware = self.default.hardware
             service.owns_hardware = False
+            service.ollama = self.default.ollama
+            service.owns_ollama = False
             service.console = self.default.console
             service.settings = SettingsStore(self.default.settings.path)
             service.credentials.close()

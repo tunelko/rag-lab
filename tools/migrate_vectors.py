@@ -34,7 +34,7 @@ def migrate(config, *, reader=legacy_collection):
         state=rag.load_state(config)
         ids=sorted(rag.published_ids(state))
         if not ids:raise ValueError('No published vectors to migrate.')
-        manifest=config.db/f'{config.collection}-manifest.json'
+        manifest=rag.manifest_path(config)
         before=manifest.read_bytes()
         backup=config.db.parent/'vector-backups'/(datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')+'-'+uuid4().hex[:8])
         # Never open the original Chroma database. Even its compatibility client

@@ -1,6 +1,19 @@
 """Direct Ollama transport: no ambient proxy and no redirect of document context."""
+import os
 import urllib.error
 import urllib.request
+
+DEFAULT_URL = 'http://127.0.0.1:11434'
+
+
+def ollama_url():
+    """Base URL of the local Ollama server, without a trailing slash."""
+    return os.getenv('RAG_OLLAMA_URL', DEFAULT_URL).rstrip('/')
+
+
+def configured_model():
+    """The local answer model chosen during setup; empty until one is selected."""
+    return os.getenv('RAG_OLLAMA_MODEL', '')
 
 
 class NoOllamaRedirect(urllib.request.HTTPRedirectHandler):

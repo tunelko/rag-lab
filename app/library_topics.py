@@ -2,6 +2,7 @@
 from contextlib import contextmanager
 from pathlib import Path
 import sqlite3
+import threading
 import unicodedata
 from uuid import uuid4
 
@@ -13,6 +14,9 @@ class TopicError(ValueError):
 class TopicStore:
     def __init__(self, path):
         self.path = Path(path)
+        # Grows after every committed change made through this store: a cache key for derived views.
+        self.revision = 0
+        self._revised = threading.Lock()
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.connect() as db:
             db.executescript('''
@@ -37,6 +41,10 @@ class TopicStore:
         finally:
             db.close()
 
+    def _changed(self):
+        with self._revised:
+            self.revision += 1
+
     @staticmethod
     def clean_name(name):
         name = unicodedata.normalize('NFC', name).strip()
@@ -57,6 +65,7 @@ class TopicStore:
                 db.execute('INSERT INTO topics VALUES (?,?,?,?)', (identifier, name, name.casefold(), parent_id))
         except sqlite3.IntegrityError as error:
             raise TopicError('Ya existe ese nombre en este nivel.') from error
+        self._changed()
         return identifier
 
     def rename(self, identifier, name):
@@ -68,6 +77,7 @@ class TopicStore:
                     raise TopicError('La categoría ya no está disponible.')
         except sqlite3.IntegrityError as error:
             raise TopicError('Ya existe ese nombre en este nivel.') from error
+        self._changed()
 
     def remove(self, identifier, *, existing_names=None):
         try:
@@ -81,6 +91,7 @@ class TopicStore:
                     raise TopicError('La categoría ya no está disponible.')
         except sqlite3.IntegrityError as error:
             raise TopicError('Mueve primero los documentos y elimina las subcategorías vacías de esta categoría.') from error
+        self._changed()
 
     def assign(self, names, topic_id):
         with self.connect() as db:
@@ -93,6 +104,7 @@ class TopicStore:
                                [(name, topic_id) for name in names])
             else:
                 db.executemany('DELETE FROM assignments WHERE name=?', [(name,) for name in names])
+        self._changed()
 
     def assignments(self):
         with self.connect() as db:

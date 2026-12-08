@@ -61,6 +61,9 @@ conflicting or unsupported declarations rather than omitting them silently.
   protected by user-bound Windows DPAPI or Linux AES-GCM/Scrypt. Credential
   mutation is restricted to requests originating on the server host (loopback or
   its configured bind address), and plaintext values are never returned or logged.
+  On a LAN bind, a question that a cloud provider would answer is accepted only
+  from the server host too: other machines cannot spend a stored key. They keep
+  local Ollama answers, retrieval-only search and library inventory.
   A restart checks existing credentials before stopping the worker and refuses
   if they cannot be decrypted. A fresh start keeps Configuration accessible for
   recovery; unreadable keys are marked unavailable and can be replaced there.

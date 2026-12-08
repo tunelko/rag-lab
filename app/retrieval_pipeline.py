@@ -305,7 +305,8 @@ def clear_catalogs():
 
 def _catalog(config, store, published):
     """Aliases and channel ids, rebuilt only when the index or its manifest changes."""
-    manifest = config.db / f'{config.collection}-manifest.json'
+    import rag
+    manifest = rag.manifest_path(config)
     try:
         stat = manifest.stat()
         signature = (stat.st_mtime_ns, stat.st_size)
@@ -344,11 +345,11 @@ def retrieve(config, question, embeddings, k, *, files=None, visual=False,
 
     trace = {'strategy': 'all-channels' if visual else 'native-channel',
              'automatic_scope': False, 'reranked': False}
-    if not (config.db / f'{config.collection}-manifest.json').exists():
+    if not rag.manifest_path(config).exists():
         raise ValueError('No index exists for this collection. Run ingest first.')
     if files is not None and not files:
         return [], trace
-    published = rag.published_ids(rag.load_state(config))
+    published = rag.published_snapshot(config).ids()
     if not published:
         return [], trace
     store = rag.open_store(config, embeddings)

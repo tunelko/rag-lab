@@ -105,6 +105,43 @@ class PublicationTests(unittest.TestCase):
         self.assertEqual(rag.load_state(self.config),self.previous)
         self.assertEqual(set(self.store.get()['ids']),set(self.old['ids']))
 
+    def test_readers_share_one_parsed_generation_until_the_next_publication(self):
+        first=rag.published_snapshot(self.config)
+        self.assertIs(rag.published_snapshot(self.config),first)
+        self.assertEqual((first.exists,first.ids(),first.totals()),(True,self.old['ids'],(len(self.old['ids']),0)))
+        self.edit()
+        rag.ingest(self.config,self.docs,self.embeddings)
+        current=rag.published_snapshot(self.config)
+        self.assertIsNot(current,first)
+        self.assertEqual(current.state,rag.load_state(self.config))
+        self.assertFalse(set(current.ids())&set(self.old['ids']))
+        # A reader that kept the earlier generation still holds it whole.
+        self.assertEqual(first.state,self.previous)
+
+    def test_a_failed_publication_keeps_serving_the_published_generation(self):
+        first=rag.published_snapshot(self.config)
+        self.edit()
+        with patch.object(rag,'save_state',side_effect=OSError('simulated manifest disk failure')):
+            rag.ingest(self.config,self.docs,self.embeddings)
+        self.assertIs(rag.published_snapshot(self.config),first)
+
+    def test_a_held_snapshot_keeps_writers_out_until_it_is_released(self):
+        from index_lock import IndexBusyError
+        self.edit()
+        with rag.held_snapshot(self.config) as published:
+            self.assertEqual(published.state,self.previous)
+            with self.assertRaises(IndexBusyError):
+                rag.ingest(self.config,self.docs,self.embeddings)
+            self.assertIs(rag.published_snapshot(self.config),published)
+        self.assertEqual(rag.ingest(self.config,self.docs,self.embeddings)['indexed_files'],1)
+
+    def test_an_unpublished_collection_is_empty_and_another_configuration_is_refused(self):
+        from dataclasses import replace
+        empty=rag.published_snapshot(replace(self.config,collection='never-indexed'))
+        self.assertEqual((empty.exists,empty.ids(),empty.totals()),(False,[],(0,0)))
+        with self.assertRaises(ValueError):
+            rag.published_snapshot(replace(self.config,chunk_size=200))
+
     def test_writer_lock_excludes_another_process_and_releases_after_exit(self):
         from index_lock import index_writer
         code='''import sys

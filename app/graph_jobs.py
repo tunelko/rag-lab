@@ -422,7 +422,7 @@ def process_graph(service, job, body, key):
     return result
 
 
-def install_routes(app, service, require_local):
+def install_routes(router, service, require_local):
     from fastapi import HTTPException, Request, Query
     from fastapi.responses import Response
 
@@ -430,12 +430,12 @@ def install_routes(app, service, require_local):
     from graph_continuation import ContinuousRequest, GraphContinuation
     service.graph_continuation = GraphContinuation(service)
 
-    @app.get('/api/graph')
+    @router.get('/api/graph')
     def snapshot(limit: int = Query(default=100, ge=1, le=500)):
         return {**graph_store(service).snapshot(limit), 'continuations': graph_store(service).tasks(),
                 'document_checkpoints': True, 'max_batch_size': 100}
 
-    @app.get('/api/graph/documents')
+    @router.get('/api/graph/documents')
     def document_checkpoints(provider: str = Query(default='ollama', pattern='^(ollama|groq|scaleway|ovh|xai)$'),
                              model: str = Query(default='', max_length=300),
                              offset: int = Query(default=0, ge=0), limit: int = Query(default=100, ge=1, le=100),
@@ -443,7 +443,7 @@ def install_routes(app, service, require_local):
         from graph_documents import documents
         return documents(service, provider=provider, model=model, offset=offset, limit=limit, eligible_only=eligible_only)
 
-    @app.post('/api/graph/documents/check')
+    @router.post('/api/graph/documents/check')
     def selected_checkpoints(body: SelectionCheckRequest):
         from graph_documents import documents
         try:
@@ -451,7 +451,7 @@ def install_routes(app, service, require_local):
         except ValueError as error:
             raise HTTPException(422, str(error)) from error
 
-    @app.get('/api/graph/connections')
+    @router.get('/api/graph/connections')
     def connections():
         from graph_engine import active_decisions, canonical_groups, current_rows, mentions
         rows = current_rows(service)
@@ -472,14 +472,14 @@ def install_routes(app, service, require_local):
                 'assertions': [{key: row[key] for key in ('id', 'subject', 'predicate', 'object', 'file', 'unit', 'page', 'basis', 'polarity', 'qualifiers')}
                                for row in rows], 'source_checked': True}
 
-    @app.get('/api/graph/evidence/{unit}')
+    @router.get('/api/graph/evidence/{unit}')
     def evidence(unit: str):
         try:
             return graph_store(service).evidence(unit)
         except ValueError as error:
             raise HTTPException(404, str(error)) from error
 
-    @app.post('/api/graph/assertions/{assertion}/review')
+    @router.post('/api/graph/assertions/{assertion}/review')
     def review(assertion: str, body: ReviewRequest, request: Request):
         require_local(request)
         try:
@@ -500,7 +500,7 @@ def install_routes(app, service, require_local):
         except ValueError as error:
             raise HTTPException(404, str(error)) from error
 
-    @app.post('/api/graph/assertions/{assertion}/verification')
+    @router.post('/api/graph/assertions/{assertion}/verification')
     def verify(assertion: str, body: VerificationRequest, request: Request):
         require_local(request)
         store = graph_store(service)
@@ -526,7 +526,7 @@ def install_routes(app, service, require_local):
         if service.graph_continuation.active_tasks():
             raise HTTPException(409, 'Pausa o termina primero el procesamiento continuo de esta colección.')
 
-    @app.post('/api/graph/evaluate', status_code=202)
+    @router.post('/api/graph/evaluate', status_code=202)
     def evaluate_graph(body: GraphEvaluationRequest, request: Request):
         require_local(request)
         from graph_evaluation import evaluate
@@ -545,7 +545,7 @@ def install_routes(app, service, require_local):
             return service.start('evaluation', lambda job: evaluate(service, job, body.content, parameters=parameters, hops=hops),
                                  graph_budget_seconds=body.max_seconds)
 
-    @app.get('/api/graph/evaluations/{evaluation}')
+    @router.get('/api/graph/evaluations/{evaluation}')
     def evaluation_report(evaluation: str):
         import re
         if not re.fullmatch(r'[a-f0-9]{64}', evaluation):
@@ -555,7 +555,7 @@ def install_routes(app, service, require_local):
             raise HTTPException(404, 'Evaluación no disponible.')
         return json.loads(path.read_text('utf-8'))
 
-    @app.post('/api/graph/audit', status_code=202)
+    @router.post('/api/graph/audit', status_code=202)
     def start_audit(body: AuditRequest, request: Request):
         require_local(request)
         from document_audit import audit
@@ -568,7 +568,7 @@ def install_routes(app, service, require_local):
     def audit_path():
         return service.collection_pool.default.config.db.parent / 'audits' / 'latest.json'
 
-    @app.get('/api/graph/audit')
+    @router.get('/api/graph/audit')
     def latest_audit():
         path = audit_path()
         if not path.is_file():
@@ -577,7 +577,7 @@ def install_routes(app, service, require_local):
         report.pop('files', None)
         return {'audit': report}
 
-    @app.get('/api/graph/audit/report')
+    @router.get('/api/graph/audit/report')
     def audit_report():
         from fastapi.responses import FileResponse
         path = audit_path()
@@ -585,17 +585,17 @@ def install_routes(app, service, require_local):
             raise HTTPException(404, 'Todavía no hay una verificación documental.')
         return FileResponse(path, media_type='application/json', filename='document-audit.json')
 
-    @app.get('/api/graph/source')
+    @router.get('/api/graph/source')
     def source(unit: str):
         row = evidence(unit)
         return Response(row['text'], media_type='text/plain; charset=utf-8')
 
-    @app.get('/api/graph/preview')
+    @router.get('/api/graph/preview')
     def preview(unit: str):
         row = evidence(unit)
         return {'kind': 'text', 'file': row['file'], 'text': row['text'], 'truncated': False}
 
-    @app.post('/api/graph/prepare', status_code=202)
+    @router.post('/api/graph/prepare', status_code=202)
     def prepare_graph(body: PrepareRequest, request: Request):
         require_local(request)
         with service.lock:
@@ -617,7 +617,7 @@ def install_routes(app, service, require_local):
             raise HTTPException(409, 'Configura la credencial del proveedor antes de modelizar.')
         return key
 
-    @app.post('/api/graph/reconcile', status_code=202)
+    @router.post('/api/graph/reconcile', status_code=202)
     def reconcile_graph(body: ExtractRequest, request: Request):
         require_local(request)
         with service.lock:
@@ -633,7 +633,7 @@ def install_routes(app, service, require_local):
             return service.start('graph', lambda job: {'reconciliation': reconcile(service, job, extraction_configuration(body), key)},
                                  document_names=body.files, graph_budget_seconds=600)
 
-    @app.post('/api/graph/continuous', status_code=202)
+    @router.post('/api/graph/continuous', status_code=202)
     def continuous_graph(body: ContinuousRequest, request: Request):
         require_local(request)
         with service.lock:
@@ -647,7 +647,7 @@ def install_routes(app, service, require_local):
             except ValueError as error:
                 raise HTTPException(422, str(error)) from error
 
-    @app.post('/api/graph/continuous/{task}/pause')
+    @router.post('/api/graph/continuous/{task}/pause')
     def pause_graph(task: str, request: Request):
         require_local(request)
         try:
@@ -655,7 +655,7 @@ def install_routes(app, service, require_local):
         except ValueError as error:
             raise HTTPException(404, str(error)) from error
 
-    @app.get('/api/graph/continuous/{task}')
+    @router.get('/api/graph/continuous/{task}')
     def continuous_state(task: str):
         try:
             store = graph_store(service)
@@ -678,7 +678,7 @@ def install_routes(app, service, require_local):
         except ValueError as error:
             raise HTTPException(404, str(error)) from error
 
-    @app.post('/api/graph/continuous/{task}/resume', status_code=202)
+    @router.post('/api/graph/continuous/{task}/resume', status_code=202)
     def resume_graph(task: str, request: Request):
         require_local(request)
         try:
@@ -696,7 +696,7 @@ def install_routes(app, service, require_local):
                                graph_budget_seconds=600)
         return {**queued, 'graph_run': run}
 
-    @app.post('/api/graph/process', status_code=202)
+    @router.post('/api/graph/process', status_code=202)
     def automatic_graph(body: ExtractRequest, request: Request):
         require_local(request)
         with service.lock:
@@ -710,7 +710,7 @@ def install_routes(app, service, require_local):
             key = credentials(body.provider)
             return service.start('graph', lambda job: process_graph(service, job, body, key), document_names=body.files)
 
-    @app.post('/api/graph/extract', status_code=202)
+    @router.post('/api/graph/extract', status_code=202)
     def extract_graph(body: ExtractRequest, request: Request):
         require_local(request)
         with service.lock:
@@ -738,7 +738,7 @@ def install_routes(app, service, require_local):
                                    graph_budget_seconds=600)
             return {**queued, 'graph_run': run}
 
-    @app.post('/api/graph/runs/{run}/resume', status_code=202)
+    @router.post('/api/graph/runs/{run}/resume', status_code=202)
     def resume(run: str, request: Request):
         require_local(request)
         with service.lock:
@@ -748,7 +748,7 @@ def install_routes(app, service, require_local):
             except ValueError as error:
                 raise HTTPException(404, str(error)) from error
 
-    @app.get('/api/graph/runs/{run}')
+    @router.get('/api/graph/runs/{run}')
     def run_status(run: str):
         try:
             record = graph_store(service).run(run)
