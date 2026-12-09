@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 import ipaddress
 import json
 import logging
+import mimetypes
 import os
 import secrets
 import time
@@ -493,6 +494,10 @@ def create_app(service=None, *, _enable_collections=True, collection_pool=None):
         response.headers["Cache-Control"] = "no-store"
         return response
 
+    # Windows takes file types from its registry, where .mjs or .js can be mapped to plain text.
+    # A browser refuses to run a module, or to apply a style sheet, served as anything else.
+    for extension, kind in ((".js", "text/javascript"), (".mjs", "text/javascript"), (".css", "text/css")):
+        mimetypes.add_type(kind, extension)
     app.mount("/assets", StaticFiles(directory=str(rag.ROOT / "web")), name="assets")
 
     @app.get("/")

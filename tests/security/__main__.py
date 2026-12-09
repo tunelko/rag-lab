@@ -158,6 +158,9 @@ def real_web_checks(platform, report, instance, log_path):
                 response = client.get('/assets/vendor/'+asset['file'])
                 response.raise_for_status()
                 assert hashlib.sha256(response.content).hexdigest() == asset['sha256'], asset['file']
+                # A browser refuses a module or a style sheet served as anything else.
+                expected = {'.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css'}.get(Path(asset['file']).suffix)
+                assert expected in {None, response.headers['content-type'].split(';')[0]}, (asset['file'], response.headers['content-type'])
                 checked += 1
         assert checked > 0
         return {'served_assets_verified': checked, 'manifest_versions': {row['name']: row['version'] for row in packages}}
@@ -293,6 +296,10 @@ def browser_checks(platform, report, channel):
             browser = p.chromium.launch(**({'channel': channel} if channel not in {'chromium', 'bundled', ''} else {}), headless=True)
             context = browser.new_context()
             page = context.new_page()
+            # What the browser itself reports: a refused script names its reason here, not in the exception.
+            messages = report.observation.setdefault('browser', [])
+            page.on('console', lambda message: messages.append(message.text[:300]) if message.type == 'error' else None)
+            page.on('pageerror', lambda error: messages.append(str(error)[:300]))
             page.goto(str(platform.client.base_url), wait_until='networkidle')
             result = page.evaluate('''async () => {
               const {renderMarkdown}=await import('/assets/markdown.js');

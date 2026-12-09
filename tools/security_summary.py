@@ -31,6 +31,8 @@ def collect(root=Path('reports')):
         for row in report['results']:
             if row['status'] in {'fail', 'error'}:
                 detail = [row.get('detail') or 'No detail recorded.']
+                if row.get('evidence'):
+                    detail.append('Observed: '+json.dumps(row['evidence'], ensure_ascii=False)[:1500])
                 if row.get('server_log'):
                     detail.append('Server log, last lines:\n'+row['server_log'])
                 problems.append((row['id']+': '+row['status'], '\n'.join(detail)))
