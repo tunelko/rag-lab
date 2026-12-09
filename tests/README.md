@@ -56,19 +56,27 @@ Linux:
 ```
 
 The audit runs Bandit on actual source, pip-audit/OSV on the application
-interpreter's installed packages including transitives, OSV on vendored npm
+interpreter's installed packages including transitives, OSV on every exact pin of
+the requirements profiles (the Windows lock included) and on vendored npm
 packages, and SHA-256 checks on their files. Advisories require network access;
 `--scope static` does not. Output is `reports/security-audit/`; subsequent scans
 replace those files. Choose `--output-dir` to retain another scan. Vulnerable or
 unaudited packages, incomplete scans and HIGH Bandit findings block. Medium/low
 findings stay visible as `review`, not a clean scan.
 
+Each vulnerable package is listed with its advisories by severity, the release
+that fixes them all, where it is declared and what uses it: the application's own
+code or the installed packages that require it.
+
 ## CI
 
 Linux (`ubuntu-24.04`) and Windows execute real HTTP/browser/encryption/vector
 checks with pinned real E5 weights, source/dependency audits, JavaScript function
-tests and syntax checks. They use an installed browser, downloading Playwright
-Chromium only as fallback. Summaries and reports are uploaded after failures too.
+tests and syntax checks, on every push and pull request to `main` and once a week.
+They use an installed browser, downloading Playwright Chromium only as fallback.
+Summaries and reports are uploaded after failures too, and every failed check or
+vulnerable package is an error annotation on the run page: the assertion that
+failed, the refused response and the end of the server log.
 Hosted runners do not execute the LLM cases: they are explicitly `not_run`, with
 no LLM-security verdict. Run the model command above against your actual model.
 

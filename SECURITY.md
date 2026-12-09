@@ -126,8 +126,13 @@ are excluded from CI. Model verdicts must not be transferred between models.
 Bandit scans app, installer and tool source. HIGH findings block CI. Medium/low
 findings remain `review` items in the full report and summary; there are no global
 suppressions. pip-audit queries OSV for the actual installed inventory, including
-transitives and CPU/CUDA versions. OSV also checks vendored npm versions. Any
+transitives and CPU/CUDA versions. OSV also checks every exact pin of every
+requirements profile, the Windows lock included, and vendored npm versions. Any
 known vulnerability, unaudited package or incomplete scan blocks the audit.
+A vulnerable package is reported with its advisories by severity, the release that
+fixes them all, where it is declared and what brings it into the application. How
+far an advisory reaches into this application remains a reviewer's judgement.
+CI also runs weekly, so a new advisory fails a run without waiting for a push.
 File hashes establish correspondence with the checked-in manifest, not upstream
 authenticity. These scans do not audit GPU drivers or model weight provenance.
 `pip check` only checks dependency consistency. Passing controlled tests does not
