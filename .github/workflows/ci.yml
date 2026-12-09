@@ -2,11 +2,15 @@ name: CI
 
 # The pipeline runs for main only: on every push to it and on pull requests into it.
 # Day-to-day work goes to dev, which does not start it; run it there by hand when needed.
+# It also runs once a week: an advisory published for a dependency then fails a run
+# without waiting for the next push.
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+  schedule:
+    - cron: '23 5 * * 1'
   workflow_dispatch:
 
 permissions:
@@ -144,8 +148,9 @@ jobs:
         run: python -m tools.security_audit --tool-python "$SECURITY_TOOL_PYTHON" 2>&1 | tee reports/security-audit.log
       - name: Summarize results
         if: always()
-        run: |
-          python -m tools.security_summary >> "$GITHUB_STEP_SUMMARY"
+        # Writes the job summary and one error annotation per failed check or vulnerable
+        # package: what failed is readable on the run page, without the uploaded reports.
+        run: python -m tools.security_summary
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

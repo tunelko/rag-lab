@@ -1,18 +1,103 @@
-"""Scan actual source, installed Python packages and served JavaScript dependencies.
+"""Scan actual source, installed Python packages, pinned requirements and served JavaScript.
 
 Scanners run in a separate tool environment. Nothing is installed or upgraded here.
 Network failures, empty inventories and unaudited Python packages fail the audit.
+
+A vulnerable package is reported with what a reviewer asks first: how many advisories and how
+severe, the release that fixes them all, where it is declared and what brings it into the
+application (its own code, or the installed packages that require it).
 """
 import argparse
+from collections import Counter
 from datetime import datetime, timezone
+from functools import cache
 import hashlib
+from importlib import metadata
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import urllib.request
 
+from tools.dependency_snapshot import PIN
+
 ROOT = Path(__file__).resolve().parents[1]
+SEVERITIES = ('CRITICAL', 'HIGH', 'MODERATE', 'LOW', 'UNKNOWN')
+
+
+def canonical(name):
+    return re.sub(r'[-_.]+', '-', name).lower()
+
+
+def order(version):
+    """Sort key for release numbers; a part that is not a number counts as zero."""
+    return [int(part) if part.isdigit() else 0 for part in re.split(r'[.+-]', version)]
+
+
+def osv(endpoint, payload):
+    request = urllib.request.Request('https://api.osv.dev/v1/'+endpoint, data=json.dumps(payload).encode(),
+        headers={'Content-Type': 'application/json', 'User-Agent': 'Musa-Security-Audit/1.0'}, method='POST')
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    with opener.open(request, timeout=60) as response:
+        return json.load(response)
+
+
+def flagged(ecosystem, packages):
+    """The (name, version) pairs of `packages` that OSV holds an advisory for, in one request."""
+    data = osv('querybatch', {'queries': [{'package': {'name': name, 'ecosystem': ecosystem},
+                                           'version': version.split('+')[0]} for name, version in packages]})
+    if len(data.get('results', [])) != len(packages):
+        raise RuntimeError('The OSV advisory response was incomplete.')
+    return [package for package, result in zip(packages, data['results']) if result.get('vulns')]
+
+
+def advisories(ecosystem, name, version):
+    return osv('query', {'package': {'name': name, 'ecosystem': ecosystem}, 'version': version.split('+')[0]}).get('vulns', [])
+
+
+def package_report(name, version, vulnerabilities, declared_in=(), used_by=()):
+    """One vulnerable package: its advisories by severity and the first release that fixes them all."""
+    fixes = []
+    for vulnerability in vulnerabilities:
+        fixed = [event['fixed'] for affected in vulnerability.get('affected', ())
+                 if canonical(affected.get('package', {}).get('name', '')) == canonical(name)
+                 for span in affected.get('ranges', ()) if span.get('type') in {'ECOSYSTEM', 'SEMVER'}
+                 for event in span.get('events', ()) if 'fixed' in event]
+        # A fix in an older release line does not help: only releases above this one count.
+        fixes.append(min((release for release in fixed if order(release) > order(version)), key=order, default=None))
+    levels = Counter((vulnerability.get('database_specific') or {}).get('severity') or 'UNKNOWN'
+                     for vulnerability in vulnerabilities)
+    identifiers = sorted(vulnerability['id'] for vulnerability in vulnerabilities)
+    return {'name': name, 'version': version, 'advisories': len(vulnerabilities),
+            'severity': {level: levels[level] for level in SEVERITIES if levels[level]},
+            'fixed_in': max(fixes, key=order) if fixes and all(fixes) else None,
+            'declared_in': list(declared_in), 'used_by': list(used_by),
+            'ids': identifiers[:5]+([f'and {len(identifiers)-5} more'] if len(identifiers) > 5 else [])}
+
+
+@cache
+def modules():
+    return metadata.packages_distributions()
+
+
+def python_users(name):
+    """What brings a Python package into the application: its own imports, then the installed packages requiring it."""
+    name = canonical(name)
+    imported = [module for module, owners in modules().items() if any(canonical(owner) == name for owner in owners)]
+    pattern = re.compile(r'^\s*(?:import|from)\s+(?:'+'|'.join(map(re.escape, imported or [name.replace('-', '_')]))+r')\b', re.M)
+    users = [path.relative_to(ROOT).as_posix() for folder in ('app', 'install', 'tools')
+             for path in sorted((ROOT/folder).rglob('*.py')) if pattern.search(path.read_text(encoding='utf-8', errors='replace'))][:4]
+    for distribution in metadata.distributions():
+        if any('extra ==' not in requirement and canonical(re.match(r'[A-Za-z0-9_.-]+', requirement)[0]) == name
+               for requirement in distribution.requires or ()):
+            users.append(distribution.metadata['Name'])
+    return users[:10]
+
+
+def javascript_users(name):
+    return sorted(path.relative_to(ROOT).as_posix() for path in (ROOT/'web').glob('*.js')
+                  if f'vendor/{name}/' in path.read_text(encoding='utf-8'))
 
 
 def command(arguments, output):
@@ -71,10 +156,31 @@ def dependencies(python, runtime, output):
         raise RuntimeError('Packages could not be audited: '+', '.join(row['name'] for row in skipped))
     if code and not vulnerable:
         raise RuntimeError('pip-audit failed without a complete vulnerability result; see dependencies.log.')
+    packages = [package_report(row['name'], row['version'],
+                               advisories('PyPI', row['name'], row['version']) or [{'id': found['id']} for found in row['vulns']],
+                               used_by=python_users(row['name'])) for row in vulnerable]
     return {'status': 'fail' if vulnerable else 'pass', 'blocking': bool(vulnerable),
             'risks': ['A03:2025', 'LLM04:2026'], 'installed_packages': len(inventory),
             'service': 'OSV', 'site_packages': paths, 'vulnerable_packages': len(vulnerable),
-            'advisories': sum(len(row['vulns']) for row in vulnerable), 'report': path.name}
+            'advisories': sum(len(row['vulns']) for row in vulnerable), 'packages': packages, 'report': path.name}
+
+
+def pinned_advisories(output):
+    """Every exact pin of every requirements profile, the Windows lock included: CI installs only some of them."""
+    declared = {}
+    for path in sorted((ROOT/'requirements').glob('*.txt')):
+        for raw in path.read_text('utf-8-sig').splitlines():
+            match = PIN.fullmatch(raw.split('#', 1)[0].strip())
+            if match:
+                declared.setdefault((canonical(match[1]), match[2]), []).append('requirements/'+path.name)
+    if not declared:
+        raise RuntimeError('No pinned requirements were found.')
+    packages = [package_report(name, version, advisories('PyPI', name, version), declared[(name, version)], python_users(name))
+                for name, version in flagged('PyPI', list(declared))]
+    (output/'pinned-advisories.json').write_text(json.dumps(packages, indent=2), encoding='utf-8')
+    return {'status': 'fail' if packages else 'pass', 'blocking': bool(packages), 'risks': ['A03:2025', 'LLM04:2026'],
+            'pins': len(declared), 'service': 'OSV', 'advisories': sum(row['advisories'] for row in packages),
+            'packages': packages, 'report': 'pinned-advisories.json'}
 
 
 def vendor_hashes():
@@ -97,25 +203,13 @@ def vendor_hashes():
 
 
 def vendor_advisories(output):
-    packages = json.loads((ROOT/'web'/'vendor'/'manifest.json').read_text(encoding='utf-8'))
-    payload = {'queries': [{'package': {'name': row['name'], 'ecosystem': 'npm'},
-                            'version': row['version']} for row in packages]}
-    request = urllib.request.Request('https://api.osv.dev/v1/querybatch',
-        data=json.dumps(payload).encode(), headers={'Content-Type': 'application/json',
-            'User-Agent': 'Musa-Security-Audit/1.0'}, method='POST')
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    with opener.open(request, timeout=60) as response:
-        data = json.load(response)
-    if len(data.get('results', [])) != len(packages):
-        raise RuntimeError('The OSV advisory response was incomplete.')
-    result = [{'name': package['name'], 'version': package['version'],
-               'vulnerabilities': response.get('vulns', [])}
-              for package, response in zip(packages, data['results'])]
-    (output/'javascript-advisories.json').write_text(json.dumps(result, indent=2), encoding='utf-8')
-    count = sum(len(row['vulnerabilities']) for row in result)
-    return {'status': 'fail' if count else 'pass', 'blocking': count > 0,
-            'risks': ['A03:2025', 'LLM04:2026', 'LLM10:2026'],
-            'packages': len(result), 'advisories': count, 'report': 'javascript-advisories.json'}
+    vendored = [(row['name'], row['version']) for row in json.loads((ROOT/'web'/'vendor'/'manifest.json').read_text(encoding='utf-8'))]
+    packages = [package_report(name, version, advisories('npm', name, version), ['web/vendor/manifest.json'], javascript_users(name))
+                for name, version in flagged('npm', vendored)]
+    (output/'javascript-advisories.json').write_text(json.dumps(packages, indent=2), encoding='utf-8')
+    return {'status': 'fail' if packages else 'pass', 'blocking': bool(packages),
+            'risks': ['A03:2025', 'LLM04:2026', 'LLM10:2026'], 'vendored_packages': len(vendored),
+            'advisories': sum(row['advisories'] for row in packages), 'packages': packages, 'report': 'javascript-advisories.json'}
 
 
 def main():
@@ -135,6 +229,7 @@ def main():
                        ('vendor-integrity', vendor_hashes)])
     if args.scope in {'all', 'dependencies'}:
         checks.extend([('python-advisories', lambda: dependencies(args.tool_python.absolute(), args.runtime_python.absolute(), output)),
+                       ('pinned-advisories', lambda: pinned_advisories(output)),
                        ('javascript-advisories', lambda: vendor_advisories(output))])
     results = []
     for identifier, operation in checks:

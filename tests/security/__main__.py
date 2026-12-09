@@ -12,6 +12,7 @@ import socket
 import subprocess
 import sys
 import time
+import traceback
 from urllib.parse import urlsplit
 
 import httpx
@@ -47,6 +48,22 @@ def embedding_path(download):
     ])).resolve()
 
 
+def failure(error):
+    """What failed and where: an assert without a message still names its own line."""
+    here = [frame for frame in traceback.extract_tb(error.__traceback__) if frame.filename == __file__]
+    text = str(error) if isinstance(error, AssertionError) else type(error).__name__+': '+str(error)
+    place = f'line {here[-1].lineno}: {here[-1].line}' if here else ''
+    return ' | '.join(part for part in (text[:1500], place) if part)
+
+
+def tail(path, size=1500):
+    """The end of the server log: a refused or failed request leaves its reason there."""
+    try:
+        return path.read_text(encoding='utf-8', errors='replace')[-size:].strip()
+    except OSError:
+        return ''
+
+
 class Report:
     def __init__(self, output):
         self.output, self.results = output, []
@@ -58,9 +75,11 @@ class Report:
             evidence = operation() or {}
             row = {'id': identifier, 'status': 'pass', 'risks': risks, 'evidence': evidence}
         except AssertionError as error:
-            row = {'id': identifier, 'status': 'fail', 'risks': risks, 'detail': str(error)[:1500], 'evidence': self.observation}
+            row = {'id': identifier, 'status': 'fail', 'risks': risks, 'detail': failure(error), 'evidence': self.observation}
         except Exception as error:
-            row = {'id': identifier, 'status': 'error', 'risks': risks, 'detail': type(error).__name__+': '+str(error)[:1500], 'evidence': self.observation}
+            row = {'id': identifier, 'status': 'error', 'risks': risks, 'detail': failure(error), 'evidence': self.observation}
+        if row['status'] != 'pass':
+            row['server_log'] = tail(self.output/'server.log')
         row['seconds'] = round(time.perf_counter()-started, 3)
         self.results.append(row)
         print(json.dumps({key: value for key, value in row.items() if key in {'id', 'status', 'seconds', 'detail'}}), flush=True)
@@ -83,7 +102,9 @@ class Platform:
 
     def json(self, method, path, **kwargs):
         response = self.client.request(method, path, **kwargs)
-        response.raise_for_status()
+        if response.is_error:
+            # The body says why; the status line alone does not.
+            raise RuntimeError(f'{method} {path} answered {response.status_code}: {response.text[:600]}')
         return response.json()
 
     def upload(self, name, text, topic=None, index=False):
@@ -402,7 +423,7 @@ def main():
             url = 'http://127.0.0.1:'+str(port)
             with httpx.Client(trust_env=False, timeout=1) as probe:
                 for _ in range(200):
-                    if process.poll() is not None:raise RuntimeError('Real application failed to start. See '+str(log_path))
+                    if process.poll() is not None:raise RuntimeError('Real application failed to start: '+tail(log_path))
                     try:
                         if probe.get(url+'/api/session').status_code == 200:break
                     except httpx.HTTPError:pass
@@ -420,7 +441,8 @@ def main():
             else:
                 report.results.extend({'id': identifier, 'risks': risks, 'status': 'not_run', 'detail': 'No real LLM requested; no model-security claim is made.'} for identifier, risks in LLM_CASES.items())
     except Exception as error:
-        report.results.append({'id': 'infrastructure', 'risks': [], 'status': 'error', 'detail': type(error).__name__+': '+str(error)[:1500]})
+        report.results.append({'id': 'infrastructure', 'risks': [], 'status': 'error', 'detail': failure(error), 'server_log': tail(output/'server.log')})
+        print(json.dumps({key: report.results[-1][key] for key in ('id', 'status', 'detail')}), flush=True)
     finally:
         if platform:platform.client.close()
         if process is not None and process.poll() is None:
