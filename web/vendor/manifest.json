@@ -20,16 +20,16 @@
   },
   {
     "name": "dompurify",
-    "version": "3.4.17",
-    "source": "https://registry.npmjs.org/dompurify/-/dompurify-3.4.17.tgz",
+    "version": "3.5.1",
+    "source": "https://registry.npmjs.org/dompurify/-/dompurify-3.5.1.tgz",
     "files": [
       {
         "file": "dompurify/purify.es.js",
-        "sha256": "60c5d5ccbb466de3de3ba863461a92bf134f8c156cef7992da43e0f659bc5cbd"
+        "sha256": "28fc777156fb3fcd565e6cd6521743b8928191517ea795c8a86913bfd1c8b8d7"
       },
       {
         "file": "dompurify/purify.es.mjs.map",
-        "sha256": "2d8320d303936a66e9d2b881395a680bcf4de2974014ddf8b2893e248a0af973"
+        "sha256": "0b648ea1ff67042eccb97487aec5da46a71d01643133a02f9622ddd76bf48bed"
       },
       {
         "file": "dompurify/LICENSE",
