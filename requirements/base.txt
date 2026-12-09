@@ -13,3 +13,6 @@ python-dotenv==1.2.4
 psutil==7.2.2
 numpy==2.5.4
 cryptography==50.0.2
+# torch asks for filelock without a version, and the PyTorch index that serves torch
+# also serves an old filelock with known advisories. This pin replaces it from PyPI.
+filelock==4.3.3
