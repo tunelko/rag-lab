@@ -21,14 +21,18 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  real-security:
-    name: Real web security / ${{ matrix.os }} / CPU embeddings
+  checks:
+    name: Tests, security checks and dependency audit on ${{ matrix.system }}
     strategy:
       fail-fast: false
       matrix:
         # Linux is pinned to a release. "ubuntu-latest" moved to a new image on its own
         # and changed the preinstalled browsers and the package mirrors under the tests.
-        os: [ubuntu-24.04, windows-latest]
+        include:
+          - os: ubuntu-24.04
+            system: Linux
+          - os: windows-latest
+            system: Windows
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
     env:
@@ -79,10 +83,6 @@ jobs:
           for module in web/*.js; do node --check "$module"; done
           bash -n install/linux/configurar.sh
           bash -n install/linux/web.sh
-      - name: Terminal server controls (isolated Uvicorn process)
-        run: python -m unittest -v tests.unit.test_server_panel
-      - name: Collection separation and graph (real files, SQLite and ASGI)
-        run: python -m unittest -v tests.unit.test_document_collections tests.unit.test_graph tests.unit.test_graph_extraction tests.unit.test_graph_engine tests.unit.test_graph_documents tests.unit.test_document_audit tests.unit.test_shared_queries
       - name: Select a browser for acceptance tests
         id: browser
         # Runner images ship Chrome and Edge. Using one of them needs no package mirror
@@ -134,7 +134,7 @@ jobs:
             retry python -m playwright install-deps chromium 2>&1 | tee reports/browser-dependencies.log
           fi
           retry python -m playwright install chromium 2>&1 | tee reports/browser-install.log
-      - name: Real HTTP, browser, encryption and vector security checks
+      - name: Security checks on the running application (real HTTP, browser and embeddings)
         timeout-minutes: 12
         env:
           # Only this explicit preparation may download the pinned real E5 weights.
@@ -142,14 +142,19 @@ jobs:
           HF_HUB_OFFLINE: '0'
           TRANSFORMERS_OFFLINE: '0'
         run: python -m tests.security --download-embeddings 2>&1 | tee reports/security-web.log
-      - name: Actual installed dependencies, source and vendored JavaScript audit
+      - name: Source scan and advisories for installed, pinned and vendored dependencies
         if: ${{ !cancelled() }}
         timeout-minutes: 15
         run: python -m tools.security_audit --tool-python "$SECURITY_TOOL_PYTHON" 2>&1 | tee reports/security-audit.log
-      - name: Summarize results
+      - name: Python test suite (temporary files, fake vectors and models)
+        # Regression evidence only: its vectors, models and sensors are fixtures.
+        if: ${{ !cancelled() }}
+        timeout-minutes: 15
+        run: python -m unittest discover -s tests -t . 2>&1 | tee reports/unit-tests.log
+      - name: Write the job summary and annotate what failed
         if: always()
-        # Writes the job summary and one error annotation per failed check or vulnerable
-        # package: what failed is readable on the run page, without the uploaded reports.
+        # A table of every check, and one error annotation per failed check, vulnerable package
+        # or failed test: what failed is readable on the run page, without the uploaded reports.
         run: python -m tools.security_summary
       - name: Upload test reports
         if: always()
@@ -165,9 +170,37 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  secret-leaks:
+    name: Secret leaks in the repository and its history
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GITLEAKS_VERSION: '8.30.1'
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Every commit: a secret deleted by a later commit is still published.
+          fetch-depth: 0
+      - name: Download the pinned scanner and check its hash
+        run: |
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/gitleaks.tar.gz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+          mkdir -p reports/secrets
+      - name: Scan every commit for secrets
+        # One finding fails the pipeline. The values are redacted in the log and in the report.
+        run: |
+          "$RUNNER_TEMP/gitleaks" git --redact --no-banner --report-format json --report-path reports/secrets/gitleaks.json .
+      - name: Write the job summary and annotate each finding
+        if: always()
+        run: python3 -m tools.security_summary secrets
+
   dependency-graph:
-    name: Publish declared dependency profiles
-    needs: real-security
+    name: Publish the pinned dependencies to GitHub's dependency graph
+    needs: [checks, secret-leaks]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10

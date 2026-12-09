@@ -68,27 +68,49 @@ Each vulnerable package is listed with its advisories by severity, the release
 that fixes them all, where it is declared and what uses it: the application's own
 code or the installed packages that require it.
 
+## Secret leaks
+
+A separate CI job scans every commit of the history with a pinned
+[gitleaks](https://github.com/gitleaks/gitleaks) release whose hash is checked
+before it runs. One finding fails the pipeline; the value is redacted in the log,
+the report and the annotation, which point at the file, line and commit.
+
+```text
+gitleaks git --redact .
+```
+
+A secret that reached the history stays published after a later commit deletes
+it: revoke it first. Only a reviewed false positive goes into `.gitleaksignore`,
+by the fingerprint the finding prints.
+
 ## CI
 
-Linux (`ubuntu-24.04`) and Windows execute real HTTP/browser/encryption/vector
-checks with pinned real E5 weights, source/dependency audits, JavaScript function
-tests and syntax checks, on every push and pull request to `main` and once a week.
-They use an installed browser, downloading Playwright Chromium only as fallback.
-Summaries and reports are uploaded after failures too, and every failed check or
-vulnerable package is an error annotation on the run page: the assertion that
-failed, the refused response and the end of the server log.
+Three jobs run on every push and pull request to `main` and once a week:
+
+| Job | What it does |
+|---|---|
+| Tests, security checks and dependency audit (Linux, Windows) | JavaScript tests and syntax checks, real HTTP/browser/encryption/vector checks with pinned real E5 weights, source and dependency audits, the Python suite |
+| Secret leaks in the repository and its history | The scan above |
+| Publish the pinned dependencies to GitHub's dependency graph | Only on `main`, after the other two pass |
+
+The first job uses an installed browser, downloading Playwright Chromium only as
+fallback. Its summary is one table with a row per check; a report that was never
+written is `not run`, never a pass. Every failed check, vulnerable package, failed
+test or leaked secret is also an error annotation on the run page: the assertion
+that failed, the refused response, the browser console and the end of the server
+log. Reports are uploaded after failures too.
 Hosted runners do not execute the LLM cases: they are explicitly `not_run`, with
 no LLM-security verdict. Run the model command above against your actual model.
 
-**CI excludes the simulated-model Python suites and fixture browser suite below.**
-They remain optional local regressions; their vectors, models, sensors and timing
-data are fixtures, not security or accuracy evidence.
+**The Python suite in CI is regression evidence only.** Its vectors, models,
+sensors and timing data are fixtures, not security or accuracy evidence. The
+fixture browser suite below stays local.
 
-## Optional local regressions
+## Regression suites
 
 | Suite | Command |
 |---|---|
-| Python / terminal wizard | `python -m unittest discover -s tests -t . -v` |
+| Python / terminal wizard (also in CI) | `python -m unittest discover -s tests -t . -v` |
 | JavaScript | `node --test tests/frontend/*.test.mjs` |
 | Isolated browser acceptance | `python -m tests.browser.qa_redesign` |
 | Read-only running-server check | `python -m tests.browser.qa_web --url http://127.0.0.1:8765` |

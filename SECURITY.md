@@ -120,8 +120,9 @@ JSON/Markdown reports include every OWASP category, executed checks and limits.
 Missing checks are `not_run`, never passes. Hosted CI runs real web/vector/browser
 checks with pinned E5, while the eight LLM cases are explicitly `not_run`. Run the
 model command in [tests/README.md](tests/README.md) against the deployment model.
-Simulated-model Python and browser suites remain optional local regressions and
-are excluded from CI. Model verdicts must not be transferred between models.
+CI also runs the Python suite, whose models, vectors and sensors are fixtures: it
+is regression evidence, not a security or model verdict. The fixture browser suite
+stays local. Model verdicts must not be transferred between models.
 
 Bandit scans app, installer and tool source. HIGH findings block CI. Medium/low
 findings remain `review` items in the full report and summary; there are no global
@@ -137,6 +138,11 @@ File hashes establish correspondence with the checked-in manifest, not upstream
 authenticity. These scans do not audit GPU drivers or model weight provenance.
 `pip check` only checks dependency consistency. Passing controlled tests does not
 establish that the application or model is free of vulnerabilities.
+
+A separate CI job scans every commit of the history for secrets with a pinned
+gitleaks release whose hash is checked first. One finding fails the pipeline, and
+its value is redacted in logs, reports and annotations. A secret that reached the
+history must be revoked: a later commit that deletes it does not unpublish it.
 
 For a private report, use GitHub private vulnerability reporting if available, or
 request a private contact without posting credentials/documents in an issue.
