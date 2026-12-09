@@ -298,7 +298,7 @@ class WebTests(unittest.TestCase):
         host={'Host':'192.168.1.111:8765'}
         token=client.get('/api/session',headers=host).json()['token']
         self.assertEqual(client.get('/api/status',headers=host).status_code,200)
-        self.assertEqual(client.get('/api/status',headers=host).json()['server'],{'bind_host':'192.168.1.111','access':'lan'})
+        self.assertEqual(client.get('/api/status',headers=host).json()['server'],{'bind_host':'192.168.1.111','access':'lan','updates':[]})
         response=client.post('/api/query',headers={**host,'X-RAG-Token':token,'Origin':'http://192.168.1.112:8765'},json={'question':'example'})
         self.assertEqual(response.status_code,403)
         self.assertEqual(client.get('/api/status',headers={'Host':'192.168.1.112:8765'}).status_code,400)

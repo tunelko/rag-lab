@@ -36,6 +36,7 @@ from index_lock import IndexBusyError, index_writer
 import library_reset
 from ollama_http import configured_model, ollama_url, open_ollama
 from ollama_monitor import OllamaMonitor
+from vendor_updates import UpdateCheck
 from credential_store import CredentialStore
 import generation_providers
 from laboratory_store import LaboratoryStore
@@ -83,6 +84,7 @@ class RagService(JobRuntime):
         self.catalog = DocumentCatalog(self)
         # Resolved at call time, so a replaced ollama_status is the one that is read.
         self.ollama = OllamaMonitor(lambda: self.ollama_status())
+        self.updates = UpdateCheck()
         super().__init__()
 
     def record_job(self, job):
@@ -392,7 +394,8 @@ class RagService(JobRuntime):
                 "features": {"laboratory": True},
                 "library": library,
                 "server": {"bind_host": getattr(self,'bind_host','127.0.0.1'),
-                           "access": 'lan' if self.lan_access else 'loopback'},
+                           "access": 'lan' if self.lan_access else 'loopback',
+                           "updates": self.updates.found},
                 "collection": self.config.collection, "embedding_model": self.config.embedding_model,
                 "embedding_device": self.config.embedding_device, "embedding_loaded": self.embeddings is not None,
                 "chunk_size": self.config.chunk_size, "chunk_overlap": self.config.chunk_overlap,
@@ -465,6 +468,9 @@ def create_app(service=None, *, _enable_collections=True, collection_pool=None):
         if background_monitor:
             service.hardware.start()
         with ConsoleCapture(service.console):
+            if background_monitor:
+                # Inside the capture, so that what it finds also reaches the server console.
+                service.updates.start()
             try:
                 yield
             finally:

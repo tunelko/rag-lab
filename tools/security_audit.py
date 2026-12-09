@@ -20,6 +20,8 @@ import subprocess
 import sys
 import urllib.request
 
+from vendor_updates import order
+
 from tools.dependency_snapshot import PIN
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,11 +30,6 @@ SEVERITIES = ('CRITICAL', 'HIGH', 'MODERATE', 'LOW', 'UNKNOWN')
 
 def canonical(name):
     return re.sub(r'[-_.]+', '-', name).lower()
-
-
-def order(version):
-    """Sort key for release numbers; a part that is not a number counts as zero."""
-    return [int(part) if part.isdigit() else 0 for part in re.split(r'[.+-]', version)]
 
 
 def osv(endpoint, payload):

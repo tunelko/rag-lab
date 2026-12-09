@@ -6,14 +6,17 @@
     "files": [
       {
         "file": "marked/marked.esm.js",
+        "from": "lib/marked.esm.js",
         "sha256": "162194ea902a9d6eca6011bb42b5732991ca650e017d0375b76f4204810c6c14"
       },
       {
         "file": "marked/marked.esm.js.map",
+        "from": "lib/marked.esm.js.map",
         "sha256": "b6ca8281876e5f5ed8b27c716eb40a4c28fc79323f34294984aaf9f0a90bc1b3"
       },
       {
         "file": "marked/LICENSE",
+        "from": "LICENSE",
         "sha256": "8e3a3f82f59a60958f56ca08f445647c32a4733dc7ca6c2c46f6eb898471ab9c"
       }
     ]
@@ -25,18 +28,22 @@
     "files": [
       {
         "file": "dompurify/purify.es.js",
+        "from": "dist/purify.es.mjs",
         "sha256": "28fc777156fb3fcd565e6cd6521743b8928191517ea795c8a86913bfd1c8b8d7"
       },
       {
         "file": "dompurify/purify.es.mjs.map",
+        "from": "dist/purify.es.mjs.map",
         "sha256": "0b648ea1ff67042eccb97487aec5da46a71d01643133a02f9622ddd76bf48bed"
       },
       {
         "file": "dompurify/LICENSE",
+        "from": "LICENSE",
         "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
       },
       {
         "file": "dompurify/LICENSE-MPL",
+        "from": "LICENSE-MPL",
         "sha256": "fab3dd6bdab226f1c08630b1dd917e11fcb4ec5e1e020e2c16f83a0a13863e85"
       }
     ]
@@ -48,18 +55,22 @@
     "files": [
       {
         "file": "temml/temml.mjs",
+        "from": "dist/temml.mjs",
         "sha256": "09e55a0c364d35b8ef66be49486b90884240a7e66c463a825e096faf27b0d59d"
       },
       {
         "file": "temml/Temml-Local.css",
+        "from": "dist/Temml-Local.css",
         "sha256": "544f4e3fee4c36f4568e4f145fa626dc9573c5f4c96c523aadcc433c3989a239"
       },
       {
         "file": "temml/Temml.woff2",
+        "from": "dist/Temml.woff2",
         "sha256": "fc70501355ae6d38ff0b80f825af153557d5f2f474198d6b9b7dd2d3a291a0cc"
       },
       {
         "file": "temml/LICENSE",
+        "from": "LICENSE",
         "sha256": "12b4e5592a12baaf50637881f2cb9d66667b26b8d51a73cd8f0d6bcefe176ab6"
       }
     ]

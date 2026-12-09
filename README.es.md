@@ -100,6 +100,7 @@ Abre el panel desde la carpeta del proyecto para iniciar, parar o reiniciar el s
 - **Otro puerto:** añade `-Port 8766` en Windows o `--port 8766` en Linux.
 - **Otros equipos de tu red:** añade `-Host 192.168.1.20` en Windows o `--host 192.168.1.20` en Linux, con la dirección de este equipo. Quien pueda abrir la página comparte los mismos documentos; no hay cuentas. Las respuestas de un proveedor en la nube solo pueden pedirse desde este equipo; los demás usan Ollama local o la búsqueda sin generación.
 - **Comprobar la instalación:** `.\install\windows\Configurar.ps1 -Check` o `bash install/linux/configurar.sh --check`.
+- **Actualizaciones de librerías:** al arrancar, el servidor pregunta al registro de npm si las librerías JavaScript que sirve (Markdown, saneado, fórmulas) tienen una versión más nueva, y lo dice en su consola y en **Estado del sistema**. Envía sus nombres y nada más; `RAG_UPDATE_CHECK=0` en `.env` lo desactiva. Nada se reemplaza solo: `python -m tools.vendor_update` lista lo disponible y `python -m tools.vendor_update dompurify` lo instala, tras comprobar la descarga con el hash que publica el registro.
 
 ## Tus datos
 

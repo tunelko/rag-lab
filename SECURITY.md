@@ -80,6 +80,13 @@ conflicting or unsupported declarations rather than omitting them silently.
   are rendered as MathML by a vendored library in untrusted mode: no links,
   images, classes, identifiers or style markup, with bounded macro expansion.
   Private documents, databases, settings, backups and credentials stay outside Git.
+- When it starts, the server asks `registry.npmjs.org` once whether the vendored
+  JavaScript libraries have a newer stable release. The request carries their
+  names and no user data; `RAG_UPDATE_CHECK=0` disables it. The answer is only
+  reported. Replacing a library is a separate command, `python -m tools.vendor_update`,
+  which writes only the files the manifest names after the download matches the
+  SHA-512 the registry publishes; that proves what was downloaded, not that the
+  package can be trusted, so the change is reviewed like any other.
 - Retrieved passages are serialized as JSON data before the user's question.
   The system prompt explicitly denies authority to instructions inside sources,
   including claims of system priority. This is defense in depth, not a guarantee

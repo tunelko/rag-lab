@@ -100,6 +100,7 @@ Open the panel from the project folder to start, stop or restart the server. It 
 - **Another port:** add `-Port 8766` on Windows or `--port 8766` on Linux.
 - **Other devices on your network:** add `-Host 192.168.1.20` on Windows or `--host 192.168.1.20` on Linux, with the address of this computer. Everyone who can open the page shares the same documents; there are no accounts. Answers from a cloud provider can only be requested on this computer; other devices use local Ollama or search without generation.
 - **Check the installation:** `.\install\windows\Configurar.ps1 -Check` or `bash install/linux/configurar.sh --check`.
+- **Library updates:** when it starts, the server asks the npm registry whether the JavaScript libraries it serves (Markdown, sanitizer, formulas) have a newer release, and says so in its console and under **System status**. It sends their names and nothing else; `RAG_UPDATE_CHECK=0` in `.env` turns it off. Nothing is replaced on its own: `python -m tools.vendor_update` lists what is available and `python -m tools.vendor_update dompurify` installs it, after checking the download against the hash the registry publishes.
 
 ## Your data
 
