@@ -1,6 +1,6 @@
 # Shared RAG dependencies. Install the selected torch profile first.
 -r web.txt
-transformers==5.22.2
+transformers==5.25.0
 sentence-transformers==5.7.0
 langchain==1.4.9
 langchain-text-splitters==1.1.3
